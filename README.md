@@ -1,5 +1,7 @@
 # Field Recorder
 
+[![CI](https://github.com/Public-Vinyl-Radio/field-recorder/actions/workflows/ci.yml/badge.svg)](https://github.com/Public-Vinyl-Radio/field-recorder/actions/workflows/ci.yml)
+
 A battery-powered 16-bit / 44.1 kHz stereo WAV recorder built from an original Raspberry Pi Zero W, a Behringer UCA222 USB audio interface, a 0.96" SSD1306 OLED and one to three buttons. See the [build spec](field-recorder-spec.md) for the parts list, wiring and enclosure.
 
 | Folder | Contents |

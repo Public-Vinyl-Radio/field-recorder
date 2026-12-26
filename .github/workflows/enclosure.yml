@@ -1,0 +1,32 @@
+name: Enclosure
+
+on:
+  push:
+    branches: [main]
+    paths: ["enclosure/**", ".github/workflows/enclosure.yml"]
+  pull_request:
+    paths: ["enclosure/**", ".github/workflows/enclosure.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      # Fails if parts collide.
+      - run: uv run --locked python enclosure.py
+        working-directory: enclosure
+      - uses: actions/upload-artifact@v7
+        with:
+          name: enclosure-models
+          path: |
+            enclosure/build/*.stl
+            enclosure/build/*.step
+          if-no-files-found: error
