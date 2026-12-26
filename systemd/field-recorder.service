@@ -1,0 +1,25 @@
+[Unit]
+Description=Field recorder
+
+[Service]
+# Root is needed for GPIO, audio, the display and shutdown.
+Environment=RECORDINGS_DIR=/srv/recordings
+Environment=CAPTURE_DEVICE=hw:CARD=CODEC,DEV=0
+Environment=OLED_ADDRESS=3c
+# 0 or 2 (upside down)
+Environment=OLED_ROTATE=0
+Environment=GPIOZERO_PIN_FACTORY=lgpio
+ExecStart=/usr/bin/python3 /opt/field-recorder/main.py
+RuntimeDirectory=field-recorder
+WorkingDirectory=/run/field-recorder
+Restart=always
+RestartSec=2
+# Signal only the recorder, so it can save the file before arecord stops.
+KillMode=mixed
+TimeoutStopSec=30
+Nice=-10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=0
+
+[Install]
+WantedBy=multi-user.target

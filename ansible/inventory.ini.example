@@ -1,0 +1,5 @@
+[field_recorder]
+field-recorder ansible_host=field-recorder.local ansible_user=root
+
+[field_recorder:vars]
+ansible_python_interpreter=/usr/bin/python3

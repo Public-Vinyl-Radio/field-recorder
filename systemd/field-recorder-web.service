@@ -1,0 +1,22 @@
+[Unit]
+Description=Field recorder downloads
+After=network.target
+
+[Service]
+User=field-recorder-web
+ExecStart=/usr/local/bin/field-recorder-web -dir /srv/recordings -listen :80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/recordings
+Restart=always
+RestartSec=5
+# Give way to the recorder.
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

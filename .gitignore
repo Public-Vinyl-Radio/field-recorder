@@ -1,0 +1,5 @@
+/ansible/inventory.ini
+__pycache__/
+/enclosure/.venv/
+/enclosure/build/
+/build/

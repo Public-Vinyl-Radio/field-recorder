@@ -1,0 +1,117 @@
+---
+- name: Deploy the recorder and web server
+  hosts: field_recorder
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Look for a recording in progress
+      ansible.builtin.shell: |
+        systemctl is-active --quiet field-recorder.service || exit 0
+        find /srv/recordings -name '*.partial'
+      register: active_recording
+      changed_when: false
+      check_mode: false
+
+    - name: Stop here if the recorder is in use
+      ansible.builtin.assert:
+        that: active_recording.stdout == ''
+        fail_msg: A recording is in progress. Press STOP before deploying.
+
+    - name: Build the web server for the Pi Zero W
+      ansible.builtin.command:
+        cmd: go build -trimpath -ldflags "-s -w" -o ../build/field-recorder-web .
+        chdir: "{{ playbook_dir }}/../web"
+      environment:
+        GOOS: linux
+        GOARCH: arm
+        GOARM: "6"
+        CGO_ENABLED: "0"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+  tasks:
+    - name: Create the web server account
+      ansible.builtin.user:
+        name: field-recorder-web
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Create the recordings directory
+      ansible.builtin.file:
+        path: /srv/recordings
+        state: directory
+        owner: root
+        group: field-recorder-web
+        mode: "0775"
+
+    - name: Create the application directory
+      ansible.builtin.file:
+        path: /opt/field-recorder
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the recorder
+      ansible.builtin.copy:
+        src: "../recorder/{{ item }}"
+        dest: "/opt/field-recorder/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [capture.py, main.py, screen.py, wav.py]
+      notify: Restart recorder
+
+    - name: Install the web server
+      ansible.builtin.copy:
+        src: ../build/field-recorder-web
+        dest: /usr/local/bin/field-recorder-web
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart web server
+
+    - name: Install the recorder service
+      ansible.builtin.copy:
+        src: ../systemd/field-recorder.service
+        dest: /etc/systemd/system/field-recorder.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart recorder
+
+    - name: Install the web service
+      ansible.builtin.copy:
+        src: ../systemd/field-recorder-web.service
+        dest: /etc/systemd/system/field-recorder-web.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart web server
+
+    - name: Start both services now and at boot
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop:
+        - field-recorder.service
+        - field-recorder-web.service
+
+  handlers:
+    - name: Restart recorder
+      ansible.builtin.systemd_service:
+        name: field-recorder.service
+        state: restarted
+
+    - name: Restart web server
+      ansible.builtin.systemd_service:
+        name: field-recorder-web.service
+        state: restarted

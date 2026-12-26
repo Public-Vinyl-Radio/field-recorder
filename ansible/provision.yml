@@ -1,0 +1,130 @@
+---
+- name: Provision the field recorder Pi Zero W
+  hosts: field_recorder
+  become: true
+  gather_facts: false
+
+  vars:
+    # Force the USB port to USB 1.1 speed. Only needed if recordings click or pop.
+    usb_full_speed: false
+    capture_device: hw:CARD=CODEC,DEV=0
+    oled_address: "3c"
+
+  pre_tasks:
+    - name: Confirm the board model and check DietPi first-boot status
+      ansible.builtin.raw: |
+        set -eu
+        model=$(tr -d '\000' </proc/device-tree/model)
+        case "$model" in
+          'Raspberry Pi Zero W Rev '*) ;;
+          *) echo "Expected an original Raspberry Pi Zero W, got $model" >&2; exit 1 ;;
+        esac
+        if [ -f /boot/dietpi/.install_stage ] && [ "$(cat /boot/dietpi/.install_stage)" != 2 ]; then
+          echo 'DietPi first-boot setup is still pending. Finish it before provisioning.' >&2
+          exit 1
+        fi
+        if [ -x /usr/bin/python3 ]; then echo python3; fi
+      become: false
+      register: board_probe
+      check_mode: false
+      changed_when: false
+      tags: always
+
+    - name: Bootstrap Python on minimal images
+      ansible.builtin.raw: apt-get update && apt-get install -y python3
+      when: "'python3' not in board_probe.stdout_lines"
+
+  tasks:
+    - name: Install audio, button, OLED and local hostname support
+      ansible.builtin.apt:
+        name:
+          - alsa-utils
+          - avahi-daemon
+          - fonts-dejavu-core
+          - i2c-tools
+          - python3-gpiozero
+          - python3-lgpio
+          - python3-luma.oled
+          - python3-numpy
+          - python3-pil
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Check the modern Raspberry Pi boot path
+      ansible.builtin.stat:
+        path: /boot/firmware/config.txt
+        follow: true
+      register: firmware_config
+
+    - name: Select the boot configuration directory
+      ansible.builtin.set_fact:
+        pi_boot_dir: "{{ '/boot/firmware' if firmware_config.stat.exists else '/boot' }}"
+
+    - name: Enable I2C and disable onboard Bluetooth in the global boot configuration
+      ansible.builtin.blockinfile:
+        path: "{{ pi_boot_dir }}/config.txt"
+        marker: '# {mark} ANSIBLE MANAGED BLOCK - field recorder'
+        block: |
+          [all]
+          dtparam=i2c_arm=on
+          dtparam=i2c_arm_baudrate=400000
+          dtoverlay=disable-bt
+
+    - name: Load the I2C device interface at boot
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/field-recorder.conf
+        content: "i2c-dev\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Force USB 1.1 speed on the kernel command line
+      ansible.builtin.replace:
+        path: "{{ pi_boot_dir }}/cmdline.txt"
+        regexp: '^(?!.*(?<!\S)dwc_otg\.speed=1(?!\S))(.*\broot=.*)$'
+        replace: '\1 dwc_otg.speed=1'
+      when: usb_full_speed | bool
+
+    - name: Leave USB speed at its default
+      ansible.builtin.replace:
+        path: "{{ pi_boot_dir }}/cmdline.txt"
+        regexp: '[ \t]+dwc_otg\.speed=1(?!\S)'
+        replace: ''
+      when: not (usb_full_speed | bool)
+
+    - name: List installed services
+      ansible.builtin.service_facts:
+
+    - name: Disable background services the recorder does not use
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop:
+        - bluetooth.service
+        - hciuart.service
+        - triggerhappy.service
+      when: ansible_facts.services[item].status | default('not-found') not in ['not-found', 'masked']
+
+    - name: Check that the I2C bus exists after reboot
+      ansible.builtin.stat:
+        path: /dev/i2c-1
+      register: i2c_bus
+      failed_when: not i2c_bus.stat.exists
+      tags: [never, verify, verify_oled]
+
+    - name: Check that the OLED answers on the I2C bus
+      ansible.builtin.command: i2cdetect -y 1
+      register: i2c_scan
+      changed_when: false
+      failed_when: i2c_scan.rc != 0 or i2c_scan.stdout is not search('(?m)^[0-7]0:.* ' ~ oled_address ~ '( |$)')
+      tags: [never, verify, verify_oled]
+
+    - name: Check that the USB audio interface captures 16-bit 44.1 kHz stereo
+      ansible.builtin.command: >-
+        arecord -D {{ capture_device }} -f S16_LE -c 2 -r 44100 -d 5 -t wav /dev/null
+      register: capture_test
+      changed_when: false
+      failed_when: capture_test.rc != 0 or 'overrun' in capture_test.stderr
+      tags: [never, verify, verify_audio]
