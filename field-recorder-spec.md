@@ -1,6 +1,6 @@
 # DIY Portable Field Recorder (Pi Zero W + Behringer UFO202)
 
-> **Note (2026-12-26):** This is the original plan. The working build uses a Behringer UCA222, which has no `Phono / Line` switch and takes line-level sources only. See the [README](README.md) for current instructions.
+> **Note (2026-12-26):** This is the original plan. The working build uses a Behringer UCA222, which has no `Phono / Line` switch and takes line-level sources only. One button is enough: tap **REC** to start or stop, and hold it while idle to shut down. **STOP** and **PWR** are optional. See the [README](README.md) for current instructions.
 
 A compact, battery-powered 16-bit / 44.1 kHz stereo WAV field recorder housed in a custom 3D-printed enclosure with physical transport controls and an OLED status display.
 

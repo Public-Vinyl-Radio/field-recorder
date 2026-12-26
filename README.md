@@ -18,10 +18,10 @@ The UCA222 takes line-level sources only. The UFO202 named in the original spec 
 ## Use it
 
 1. Wait for `READY`, then play the loudest part of your source. Turn the source's volume up until the loudest peaks read about -12 to -6 dB. If the screen says `CLIP! TURN DOWN`, lower the source and check again.
-2. Press **REC**. The screen shows elapsed time, time left, levels and the recent peak. The clipping warning also works while recording.
-3. Press **REC** again, or **STOP** if fitted, to save. The screen shows the length and how much of the recording clipped.
+2. Tap **REC**. Recording starts when you let go. The screen shows elapsed time, time left, levels and the recent peak. The clipping warning also works while recording.
+3. Tap **REC** again, or press **STOP** if fitted, to save. The screen shows the length and how much of the recording clipped.
 4. On the same Wi-Fi network, open `http://field-recorder.local` or the address shown at the bottom of the screen.
-5. Hold **PWR** for three seconds to shut down. Wait for the Pi's green light to go out before unplugging it. Reconnect power to start again.
+5. While not recording, hold **REC** for three seconds to shut down. Holding it during a recording does nothing. The optional **PWR** button also shuts down when held, and saves any recording first. Wait for the Pi's green light to go out before unplugging it. Reconnect power to start again.
 
 The meter shows the signal that reaches the recorder. It cannot detect distortion that happens earlier, such as in the source's own output. If a recording sounds distorted while peaks stay below 0 dB, turn the source down and use another way to raise the level.
 

@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 
 import wav
 from capture import Recorder
+from main import RecButton
 
 # Stands in for arecord: an endless frame counter, faster than real time, at a chosen level.
 SOURCE = """
@@ -34,6 +35,37 @@ def frames(path):
         data = file.readframes(file.getnframes())
         assert len(data) == file.getnframes() * 4
     return [int.from_bytes(data[i:i + 2], "little") for i in range(0, len(data), 4)]
+
+
+class RecButtonTest(unittest.TestCase):
+    def test_tap_toggles(self):
+        for recording in (False, True):
+            button = RecButton()
+            button.down(0, recording)
+            self.assertTrue(button.up())
+
+    def test_hold_while_idle_shuts_down_without_recording(self):
+        button = RecButton()
+        button.down(0, recording=False)
+        self.assertFalse(button.hinting(0.2))
+        self.assertTrue(button.hinting(1))
+        self.assertTrue(button.held(recording=False))
+        self.assertFalse(button.up())
+
+    def test_hold_while_recording_does_nothing(self):
+        button = RecButton()
+        button.down(0, recording=True)
+        self.assertFalse(button.hinting(1))
+        self.assertFalse(button.held(recording=True))
+        self.assertFalse(button.up())
+
+    def test_hold_that_outlasts_a_failed_recording_does_not_shut_down(self):
+        button = RecButton()
+        button.down(0, recording=True)
+        self.assertFalse(button.held(recording=False))
+
+    def test_release_without_a_press_is_ignored(self):
+        self.assertFalse(RecButton().up())
 
 
 class RecorderTest(unittest.TestCase):
