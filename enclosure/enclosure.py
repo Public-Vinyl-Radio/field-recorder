@@ -21,7 +21,16 @@ PI_HOLES = [
     for x in (PI_HOLE_INSET, PI_X - PI_HOLE_INSET)
     for y in (PI_HOLE_INSET, PI_Y - PI_HOLE_INSET)
 ]
-CLIP_TOP = INNER_Z + OLED_POCKET_Z - OLED_BOARD_Z - CLIP_FOAM_Z
+CLIP_TOP = INNER_Z - OLED_PCB_Z - CLIP_LIP_Z
+CLIP_POST_BOTTOM = INNER_Z - CLIP_POST_Z
+GLASS_Y = OLED_CENTER[1] + OLED_GLASS_OFFSET_Y
+CLIP_CENTER_Y = OLED_CENTER[1] + CLIP_OFFSET_Y
+# Heights in the button stack, working down from the lid
+BUTTON_TOP = INNER_Z
+BUTTON_BOTTOM = BUTTON_TOP - BUTTON_BODY_Z
+BAR_TOP = BUTTON_BOTTOM - BUTTON_FOAM_Z
+MOUNTS = [(MOUNT_CENTER[0] + side * MOUNT_OFFSET, MOUNT_CENTER[1] + side * MOUNT_OFFSET)
+          for side in (-1, 1)]
 POSTS = [(POST / 2, INNER_Y - POST / 2), (INNER_X - POST / 2, INNER_Y - POST / 2)]
 
 
@@ -44,10 +53,14 @@ def make_base():
 
     for x, y in PI_HOLES:
         base += Pos(x, y, 0) * Cylinder(STANDOFF_D / 2, STANDOFF_Z, align=ON_BASE)
-        base -= hole(x, y, STANDOFF_Z, M25_HOLE_D, M25_HOLE_DEPTH)
+        base -= hole(x, y, STANDOFF_Z, M3_HOLE_D, PI_HOLE_DEPTH)
     for x, y in POSTS:
         base += Pos(x, y, 0) * Box(POST, POST, INNER_Z, align=ON_BASE)
         base -= hole(x, y, INNER_Z, M3_HOLE_D, M3_HOLE_DEPTH)
+
+    for x, y in MOUNTS:
+        base += Pos(x, y, 0) * Cylinder(MOUNT_BOSS_D / 2, MOUNT_BOSS_Z, align=ON_BASE)
+        base -= Pos(x, y, -FLOOR) * Cylinder(M3_HOLE_D / 2, MOUNT_HOLE_DEPTH, align=ON_BASE)
 
     # The two ports are too close together for a printable rib between them.
     port_z = BOARD_Z + MICRO_USB_Z
@@ -72,27 +85,64 @@ def make_base():
     return base
 
 
+def make_button_holder():
+    """Open-bottomed box: the body rests against the inside of the lid."""
+    x, y = BUTTON_CENTER
+    pocket = BUTTON_BODY + BUTTON_FIT
+    size = pocket + 2 * BUTTON_WALL
+    holder = Pos(x, y, BUTTON_BOTTOM) * Box(size, size, INNER_Z - BUTTON_BOTTOM, align=ON_BASE)
+    for side in (-1, 1):
+        post_x = x + side * BUTTON_POST_X
+        holder += Pos(post_x, y, BAR_TOP) * Cylinder(CLIP_POST_D / 2, INNER_Z - BAR_TOP, align=ON_BASE)
+    holder -= Pos(x, y, 0) * Box(pocket, pocket, BUTTON_TOP, align=ON_BASE)
+    holder -= Pos(x, y, 0) * Box(BUTTON_LEG_GAP, size, BUTTON_TOP, align=ON_BASE)
+    for side in (-1, 1):
+        holder -= Pos(x + side * BUTTON_POST_X, y, BAR_TOP) * Cylinder(
+            M3_HOLE_D / 2, BUTTON_HOLE_DEPTH, align=ON_BASE
+        )
+    return holder
+
+
+def make_button_bar():
+    """Retainer across the back of the button, between its two rows of legs."""
+    x, y = BUTTON_CENTER
+    bar = Pos(x, y, BAR_TOP) * Box(
+        2 * BUTTON_POST_X + CLIP_POST_D, BUTTON_BAR_Y, CLIP_Z, align=FROM_TOP
+    )
+    for side in (-1, 1):
+        bar -= hole(x + side * BUTTON_POST_X, y, BAR_TOP, M3_CLEARANCE_D, CLIP_Z)
+    return bar
+
+
 def make_lid():
     lid = outer(INNER_Z, INNER_Z + LID)
     top = INNER_Z + LID
 
     x_oled, y_oled = OLED_CENTER
-    lid -= Pos(x_oled, y_oled, INNER_Z) * Box(OLED_POCKET_X, OLED_POCKET_Y, OLED_POCKET_Z, align=ON_BASE)
-    lid -= Pos(x_oled, y_oled + OLED_WINDOW_OFFSET_Y, INNER_Z) * Box(
+    recess_top = INNER_Z + OLED_RECESS_Z
+    lid -= Pos(x_oled, GLASS_Y, INNER_Z) * Box(
+        OLED_GLASS_X + OLED_GLASS_FIT, OLED_GLASS_Y + OLED_GLASS_FIT, OLED_RECESS_Z, align=ON_BASE
+    )
+    for width, y0, y1 in (
+        (OLED_PIN_RELIEF_X, y_oled - OLED_Y / 2 + 0.4, GLASS_Y),
+        (OLED_RIBBON_RELIEF_X, GLASS_Y, y_oled + OLED_Y / 2 + 0.6),
+    ):
+        lid -= span(x_oled - width / 2, x_oled + width / 2, y0, y1, INNER_Z, recess_top)
+    lid -= Pos(x_oled, GLASS_Y + OLED_WINDOW_OFFSET_Y, INNER_Z) * Box(
         OLED_WINDOW_X, OLED_WINDOW_Y, LID, align=ON_BASE
     )
-    for x in BUTTON_X:
-        lid -= hole(x, BUTTON_Y, top, BUTTON_HOLE_D, LID)
+    lid -= hole(*BUTTON_CENTER, top, BUTTON_HOLE_D, LID)
+    lid += make_button_holder()
     for x, y in POSTS:
         lid -= hole(x, y, top, M3_CLEARANCE_D, LID)
 
     for side in (-1, 1):
         post_x = x_oled + side * CLIP_POST_OFFSET_X
-        lid += Pos(post_x, y_oled, CLIP_TOP) * Cylinder(
-            CLIP_POST_D / 2, INNER_Z - CLIP_TOP, align=ON_BASE
+        lid += Pos(post_x, CLIP_CENTER_Y, CLIP_POST_BOTTOM) * Cylinder(
+            CLIP_POST_D / 2, CLIP_POST_Z, align=ON_BASE
         )
-        lid -= Pos(post_x, y_oled, CLIP_TOP) * Cylinder(
-            M25_HOLE_D / 2, CLIP_HOLE_DEPTH, align=ON_BASE
+        lid -= Pos(post_x, CLIP_CENTER_Y, CLIP_POST_BOTTOM) * Cylinder(
+            M3_HOLE_D / 2, CLIP_HOLE_DEPTH, align=ON_BASE
         )
 
     for x in HOOK_X:
@@ -104,11 +154,15 @@ def make_lid():
 
 def make_clip():
     """Left OLED clip in place. The right one is the same part turned around."""
-    x, y = OLED_CENTER
+    x, y = OLED_CENTER[0], CLIP_CENTER_Y
     post_x = x - CLIP_POST_OFFSET_X
-    clip = span(post_x - CLIP_POST_D / 2, x - OLED_X / 2 + CLIP_GRIP,
-                y - CLIP_Y / 2, y + CLIP_Y / 2, CLIP_TOP - CLIP_Z, CLIP_TOP)
-    return clip - hole(post_x, y, CLIP_TOP, M25_CLEARANCE_D, CLIP_Z)
+    y0, y1 = y - CLIP_Y / 2, y + CLIP_Y / 2
+    heel_x = post_x - CLIP_POST_D / 2 - FIT
+    tip_x = x - OLED_X / 2 + CLIP_GRIP
+    clip = span(heel_x - CLIP_HEEL_X, tip_x, y0, y1, CLIP_TOP - CLIP_Z, CLIP_TOP)
+    clip += span(heel_x - CLIP_HEEL_X, heel_x, y0, y1, CLIP_TOP, INNER_Z - CLIP_HEEL_GAP)
+    clip += span(tip_x - CLIP_LIP_X, tip_x, y0, y1, CLIP_TOP, CLIP_TOP + CLIP_LIP_Z)
+    return clip - hole(post_x, y, CLIP_TOP, M3_CLEARANCE_D, CLIP_Z)
 
 
 def make_parts():
@@ -124,11 +178,18 @@ def make_parts():
     place = Pos(PI_LEFT_GAP, PI_REAR_GAP, STANDOFF_Z)
 
     x, y = OLED_CENTER
-    glass_z = INNER_Z + OLED_POCKET_Z
-    oled = Pos(x, y, glass_z) * Box(OLED_X, OLED_Y, OLED_BOARD_Z, align=FROM_TOP)
-    oled += Pos(x, y, glass_z) * Box(OLED_PARTS_X, OLED_Y, OLED_STACK_Z, align=FROM_TOP)
+    board_back = INNER_Z - OLED_PCB_Z
+    oled = Pos(x, y, INNER_Z) * Box(OLED_X, OLED_Y, OLED_PCB_Z, align=FROM_TOP)
+    oled += Pos(x, GLASS_Y, INNER_Z) * Box(OLED_GLASS_X, OLED_GLASS_Y, OLED_GLASS_Z, align=ON_BASE)
+    pin_edge, parts_edge = y - OLED_Y / 2, y - OLED_Y / 2 + OLED_PARTS_EDGE_Y
+    for width, y0, y1 in ((OLED_PARTS_NARROW_X, pin_edge, parts_edge),
+                          (OLED_PARTS_WIDE_X, parts_edge, y + OLED_Y / 2)):
+        oled += span(x - width / 2, x + width / 2, y0, y1, board_back - OLED_PARTS_Z, board_back)
+    # Solder joints and the folded cable reach about as far forward as the glass.
+    oled += Pos(x, y - 12.1, INNER_Z) * Box(9.6, 2.0, OLED_GLASS_Z, align=ON_BASE)
+    oled += Pos(x, y + 11.9, INNER_Z) * Box(12.0, 4.0, OLED_GLASS_Z, align=ON_BASE)
     clip = make_clip()
-    oled_plug = Pos(x, y - OLED_Y / 2 + 1.5, glass_z - OLED_STACK_Z) * Box(
+    oled_plug = Pos(x, y - OLED_Y / 2 + 1.5, board_back - OLED_PARTS_Z) * Box(
         10.5, 2.6, OLED_PLUG_Z, align=FROM_TOP
     )
     parts = {
@@ -140,10 +201,17 @@ def make_parts():
         "oled": oled,
         "oled_plug": oled_plug,
         "clip_left": clip,
-        "clip_right": Pos(x, y, 0) * Rot(0, 0, 180) * Pos(-x, -y, 0) * clip,
+        "clip_right": Pos(x, CLIP_CENTER_Y, 0) * Rot(0, 0, 180) * Pos(-x, -CLIP_CENTER_Y, 0) * clip,
     }
-    for name, x in zip(("rec", "stop", "pwr"), BUTTON_X):
-        parts[f"button_{name}"] = hole(x, BUTTON_Y, INNER_Z, BUTTON_BODY_D, BUTTON_BODY_Z)
+    x, y = BUTTON_CENTER
+    button = Pos(x, y, BUTTON_TOP) * Box(BUTTON_BODY, BUTTON_BODY, BUTTON_BODY_Z, align=FROM_TOP)
+    button += Pos(x, y, BUTTON_TOP) * Cylinder(
+        BUTTON_PLUNGER_D / 2, BUTTON_PLUNGER_Z, align=ON_BASE
+    )
+    for side in (-1, 1):
+        button += Pos(x, y + side * 6.2, BUTTON_BOTTOM + 1) * Box(6.5, 1.0, BUTTON_LEG_Z + 1, align=FROM_TOP)
+    parts["button"] = button
+    parts["button_bar"] = make_button_bar()
     return parts
 
 
@@ -182,14 +250,19 @@ def main():
 
     # Test pieces are cut from the real models, so they prove the real dimensions.
     fit_pi = base & span(-WALL, INNER_X + WALL, -WALL, PI_REAR_GAP + PI_Y + 1, -FLOOR, 14)
-    fit_lid = lid & span(OLED_CENTER[0] - 20.2, OLED_CENTER[0] + 20.2, -WALL,
-                         INNER_Y + WALL, CLIP_TOP, INNER_Z + LID)
+    x, y = OLED_CENTER
+    fit_lid = lid & (
+        span(x - 20.2, x + 20.2, -WALL, INNER_Y + WALL, 0, INNER_Z + LID)
+        # Room for the clip heels
+        + span(x - 23, x + 23, CLIP_CENTER_Y - 5, CLIP_CENTER_Y + 5, 0, INNER_Z + LID)
+    )
     fit_screw = base & span(INNER_X - POST - 1, INNER_X + WALL, INNER_Y - POST - 1,
                             INNER_Y + WALL, INNER_Z - M3_HOLE_DEPTH - 2, INNER_Z)
     flip = Rot(180, 0, 0)  # lid pieces print outside face down
     BUILD.mkdir(exist_ok=True)
     for name, shape in {
-        "base": base, "lid": flip * lid, "oled-clip": make_clip(),
+        "base": base, "lid": flip * lid, "oled-clip": flip * make_clip(),
+        "button-bar": make_button_bar(),
         "fit-pi": fit_pi, "fit-lid": flip * fit_lid, "fit-screw": fit_screw,
     }.items():
         export_stl(shape, str(BUILD / f"{name}.stl"))
