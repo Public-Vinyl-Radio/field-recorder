@@ -9,9 +9,9 @@ A battery-powered 16-bit / 44.1 kHz stereo WAV recorder built from an original R
 | `recorder/` | Python service: buttons, OLED, level meter and WAV files |
 | `web/` | Go web server for playing, downloading and deleting recordings |
 | `ansible/`, `systemd/`, `scripts/` | Card preparation, provisioning and deployment |
-| [`enclosure/`](enclosure/README.md) | First-draft printable case |
+| [`enclosure/`](enclosure/README.md) | Printable case |
 
-**Status:** recording, the OLED, the REC button and web downloads work on a Pi Zero W with a UCA222. Long recordings, recovery after a power cut and the shutdown button have not been tested on the Pi. The enclosure has not been printed.
+**Status:** recording, the OLED, the REC button and web downloads work on a Pi Zero W with a UCA222. Long recordings, recovery after a power cut and the shutdown button have not been tested on the Pi. The enclosure has been printed and assembled.
 
 The UCA222 takes line-level sources only. The UFO202 named in the original spec should also work, because the recorder looks for the same `CODEC` device name, but it has not been tested.
 

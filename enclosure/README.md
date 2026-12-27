@@ -1,6 +1,6 @@
 # Enclosure
 
-> **Draft.** The Pi mount, button holder and screen mount fit in test prints. The full case has not been printed yet. Print the test pieces before a full case.
+> The full case has been printed and assembled with the parts listed here. OLED modules, buttons and printers vary, so print the test pieces before a full case.
 
 A two-part printed case for the Pi Zero W, OLED and one 12 mm tactile button, about 72 x 53 x 35 mm. The USB audio interface stays outside and plugs in through the USB adapter.
 
